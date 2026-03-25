@@ -1,0 +1,20 @@
+{
+  "title": "FastAPI App Metrics",
+  "tags": ["fastapi", "prometheus"],
+  "timezone": "browser",
+  "panels": [
+    {
+      "title": "Total HTTP Requests",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(rate(http_requests_total[5m])) by (method, status)",
+          "legendFormat": "{{method}} {{status}}"
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 39,
+  "version": 1
+}

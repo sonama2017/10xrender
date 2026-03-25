@@ -1,0 +1,36 @@
+# Apache .htaccess configuration for Prerender SaaS
+# 
+# Drops into the root directory of your Single Page Application (SPA).
+# Routes Googlebot and other crawlers to your self-hosted Prerender SaaS 10x instance.
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Require Apache mod_proxy to forward requests to the renderer
+    # Enable proxying by making sure `LoadModule proxy_http_module modules/mod_proxy_http.so` is in your httpd.conf
+    
+    # ------------------------------------------------------------------------
+    # 1. Check if the User-Agent is a known crawler or requesting _escaped_fragment_
+    # ------------------------------------------------------------------------
+    RewriteCond %{HTTP_USER_AGENT} baiduspider|facebookexternalhit|twitterbot|rogerbot|linkedinbot|embedly|quora\ link\ preview|showyoubot|outbrain|pinterest|slackbot|vkShare|W3C_Validator [NC,OR]
+    RewriteCond %{HTTP_USER_AGENT} googlebot|yahoo|bingbot|yandex [NC,OR]
+    RewriteCond %{QUERY_STRING} _escaped_fragment_
+
+    # ------------------------------------------------------------------------
+    # 2. Exclude static assets from being sent to the prerender service
+    # ------------------------------------------------------------------------
+    RewriteCond %{REQUEST_URI} \.(js|css|xml|less|png|jpg|jpeg|gif|pdf|doc|txt|ico|rss|zip|mp3|rar|exe|wmv|doc|avi|ppt|mpg|mpeg|tif|wav|mov|psd|ai|xls|mp4|m4a|swf|dat|dmg|iso|flv|m4v|torrent|ttf|woff|woff2|svg|eot)$ [NC,OR]
+
+    # ------------------------------------------------------------------------
+    # 3. Route the crawler to the renderer instance running locally or externally
+    # ------------------------------------------------------------------------
+    # Replace "http://localhost:8000/api/v1/render" with your actual Prerender SaaS URL
+    RewriteRule ^(?!.*?(\.js|\.css|\.xml|\.less|\.png|\.jpg|\.jpeg|\.gif|\.pdf|\.doc|\.txt|\.ico|\.rss|\.zip|\.mp3|\.rar|\.exe|\.wmv|\.doc|\.avi|\.ppt|\.mpg|\.mpeg|\.tif|\.wav|\.mov|\.psd|\.ai|\.xls|\.mp4|\.m4a|\.swf|\.dat|\.dmg|\.iso|\.flv|\.m4v|\.torrent|\.ttf|\.woff|\.woff2|\.svg|\.eot))(.*) http://localhost:8000/api/v1/render?url=http://%{HTTP_HOST}/$2 [P,L]
+
+    # ------------------------------------------------------------------------
+    # 4. Standard SPA routing for normal users (fallback to index.html)
+    # ------------------------------------------------------------------------
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.html [L]
+</IfModule>

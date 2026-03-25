@@ -1,0 +1,137 @@
+version: "3.9"
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  Prerender SaaS — Production Stack (Coolify)
+# ─────────────────────────────────────────────────────────────────────────────
+
+x-common-env: &common-env
+  env_file:
+    - .env
+
+services:
+
+  # ─── PostgreSQL ─────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: prerender_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-prerender}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-prerender_password}
+      POSTGRES_DB: ${POSTGRES_DB:-prerender_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-prerender}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Redis ──────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: prerender_redis
+    restart: unless-stopped
+    command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── FastAPI API ─────────────────────────────────────────────────────────────
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: prerender_api
+    restart: unless-stopped
+    shm_size: '1gb'
+    <<: *common-env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-prerender}:${POSTGRES_PASSWORD:-prerender_password}@postgres:5432/${POSTGRES_DB:-prerender_db}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8000/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ─── Celery Worker ───────────────────────────────────────────────────────────
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.worker
+    container_name: prerender_worker
+    restart: unless-stopped
+    shm_size: '1gb'
+    <<: *common-env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-prerender}:${POSTGRES_PASSWORD:-prerender_password}@postgres:5432/${POSTGRES_DB:-prerender_db}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # ─── Celery Beat ────────────────────────────────────────────────────────────
+  beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.worker
+    container_name: prerender_beat
+    restart: unless-stopped
+    <<: *common-env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-prerender}:${POSTGRES_PASSWORD:-prerender_password}@postgres:5432/${POSTGRES_DB:-prerender_db}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+    command: celery -A app.workers.celery_app.celery_app beat --loglevel=info
+    depends_on:
+      - redis
+
+  # ─── Next.js Frontend ────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: prerender_frontend
+    restart: unless-stopped
+    environment:
+      - NEXT_PUBLIC_API_URL=/api
+      - NODE_ENV=production
+    depends_on:
+      - api
+
+  # ─── Nginx (reverse proxy) ───────────────────────────────────────────────────
+  nginx:
+    image: nginx:alpine
+    container_name: prerender_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api
+      - frontend
+
+  # ─── Prometheus / Grafana (Optional) ─────────────────────────────────────────
+  # These can be enabled if needed, but for initial deployment we keep it simple.
+
+volumes:
+  postgres_data:
+  redis_data:

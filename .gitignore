@@ -1,0 +1,75 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+backend/venv/
+
+# Environment / secrets
+.env
+.env.local
+*.env.local
+
+# Alembic
+backend/alembic/versions/*.py
+
+# Docker
+.docker/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Logs and Media
+*.log
+*.txt
+*.webp
+logs/
+reports/
+frontend-dev.err/
+frontend-dev.log/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Node
+node_modules/
+.next/
+
+# Agent / Skill Files
+.agents/
+.antigravity/
+
+# Supporting Scripts (Development / Testing)
+agent5_benchmark.py
+agent5_e2e_test.py
+auto_scaling_simulator.py
+test_10x_features.py
+test_10x_features_8001.py
+test_api.py
+test_client.py
+test_e2e.py
+test_saas.py
+dump_logs.py
+dump_worker_logs.py
+
+# Planning / Design (Supporting)
+design_system.md
+guidelines.md

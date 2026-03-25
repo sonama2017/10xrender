@@ -1,0 +1,20 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # FastAPI application metrics (via prometheus-fastapi-instrumentator /metrics)
+  - job_name: "prerender_api"
+    static_configs:
+      - targets: ["api:8000"]
+    metrics_path: /metrics
+
+  # Redis exporter (optional — add redis_exporter sidecar if needed)
+  # - job_name: "redis"
+  #   static_configs:
+  #     - targets: ["redis_exporter:9121"]
+
+  # Self-monitor Prometheus
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
